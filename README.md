@@ -144,6 +144,53 @@ git commit -m "Prepare OneApps Platform for GitHub"
 git push -u origin main
 ```
 
+## Docker Deployment via GitHub Actions
+
+The repository now publishes a Docker image to GitHub Container Registry on every push to `main`.
+
+Published image:
+
+```text
+ghcr.io/mukul-329/oneapps-platform:latest
+```
+
+On a server or VPS, you can run it with Postgres like this:
+
+```bash
+docker pull ghcr.io/mukul-329/oneapps-platform:latest
+docker run -d --name oneapps-postgres \
+	-e POSTGRES_DB=oneapps \
+	-e POSTGRES_USER=postgres \
+	-e POSTGRES_PASSWORD=postgres \
+	-p 5432:5432 \
+	postgres:16-alpine
+
+docker run -d --name oneapps-web \
+	-e DATABASE_URL="postgresql://postgres:postgres@host.docker.internal:5432/oneapps" \
+	-e NEXTAUTH_URL="http://localhost:3000" \
+	-e NEXTAUTH_SECRET="replace-with-a-secure-secret" \
+	-p 3000:3000 \
+	--restart unless-stopped \
+	ghcr.io/mukul-329/oneapps-platform:latest
+```
+
+If your server is on Linux, replace `host.docker.internal` with the Postgres container name on the same Docker network, or use a managed database and point `DATABASE_URL` at it.
+
+To automate the server restart from GitHub Actions, add these repository secrets:
+
+```text
+DEPLOY_HOST
+DEPLOY_USER
+DEPLOY_SSH_KEY
+GHCR_USERNAME
+GHCR_READ_TOKEN
+PROD_DATABASE_URL
+PROD_NEXTAUTH_URL
+PROD_NEXTAUTH_SECRET
+```
+
+The deploy workflow uses those secrets to SSH into your server, pull the latest image, and restart `oneapps-web`.
+
 ## Next Recommended Steps
 
 1. Finish PostgreSQL migration on a machine with Docker running

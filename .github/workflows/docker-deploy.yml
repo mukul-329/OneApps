@@ -1,0 +1,38 @@
+name: Docker Deploy
+
+on:
+  workflow_run:
+    workflows:
+      - Docker Publish
+    types:
+      - completed
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: 22
+          script_stop: true
+          script: |
+            set -euo pipefail
+            echo '${{ secrets.GHCR_READ_TOKEN }}' | docker login ghcr.io -u '${{ secrets.GHCR_USERNAME }}' --password-stdin
+            docker pull ghcr.io/mukul-329/oneapps-platform:latest
+            docker stop oneapps-web || true
+            docker rm oneapps-web || true
+            docker run -d \
+              --name oneapps-web \
+              --restart unless-stopped \
+              -p 3000:3000 \
+              -e DATABASE_URL='${{ secrets.PROD_DATABASE_URL }}' \
+              -e NEXTAUTH_URL='${{ secrets.PROD_NEXTAUTH_URL }}' \
+              -e NEXTAUTH_SECRET='${{ secrets.PROD_NEXTAUTH_SECRET }}' \
+              ghcr.io/mukul-329/oneapps-platform:latest
