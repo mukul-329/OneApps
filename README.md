@@ -83,6 +83,53 @@ NEXTAUTH_SECRET="replace-with-a-secure-secret"
 NEXTAUTH_URL="http://localhost:3000"
 ```
 
+## Containerization Mode
+
+If you want to run the app entirely in containers, use the Docker Compose file in `infra/docker/docker-compose.yml`.
+
+### 1. Create the container env file
+
+The web container reads its runtime values from the Compose file, but you should still keep a local `apps/web/.env.local` for non-container development. A minimal container-friendly example is:
+
+```env
+DATABASE_URL="postgresql://postgres:postgres@postgres:5432/oneapps"
+NEXTAUTH_SECRET="<replace-with-a-secure-secret>"
+NEXTAUTH_URL="http://localhost:3000"
+```
+
+### 2. Start the containers
+
+```bash
+docker compose -f infra/docker/docker-compose.yml up -d --build
+```
+
+This starts:
+
+- `postgres` on port `5432`
+- `web` on port `3000`
+
+### 3. Open the app
+
+Visit:
+
+- **Web app**: `http://localhost:3000`
+- **Database UI (pgAdmin)**: `http://localhost:5050`
+  - Email: `admin@example.com`
+  - Password: `admin`
+
+Once in pgAdmin, you can connect to the PostgreSQL database:
+- **Host**: `postgres` (Docker internal hostname)
+- **Port**: `5432`
+- **Database**: `oneapps`
+- **Username**: `postgres`
+- **Password**: `postgres`
+
+### 4. Stop the stack
+
+```bash
+docker compose -f infra/docker/docker-compose.yml down
+```
+
 ### 4. Start PostgreSQL
 
 ```bash
