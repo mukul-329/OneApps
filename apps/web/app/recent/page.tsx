@@ -1,36 +1,11 @@
 import { redirect } from "next/navigation";
 import { PersonalizedSection } from "../../components/personalized-section";
 import { getAppSession } from "../../lib/auth-options";
-import { getAppsBySlugs } from "../../lib/catalog";
-import { recentVisitSlugs } from "../../lib/user-data";
+import { getFavoriteSlugs, getRecentApps } from "../../lib/user-data";
 
 export default async function RecentPage() {
   const session = await getAppSession();
-
-  if (!session) {
-    redirect("/signin?callbackUrl=/recent");
-  }
-
-  const recentApps = await getAppsBySlugs(recentVisitSlugs);
-
-  return (
-    <main className="page-shell">
-      <section className="hero compact-hero">
-        <div className="hero-copy">
-          <span className="eyebrow">Recent Visits</span>
-          <h1>Jump back into what you opened last.</h1>
-          <p>
-            This placeholder view mirrors the recent visit history that we will
-            later record through the redirect route and database layer.
-          </p>
-        </div>
-      </section>
-
-      <PersonalizedSection
-        title="Recent activity"
-        subtitle="A lightweight history of your latest launched apps."
-        apps={recentApps}
-      />
-    </main>
-  );
+  if (!session) redirect("/signin?callbackUrl=/recent");
+  const [apps, favorites] = await Promise.all([getRecentApps(session.user.id, 20), getFavoriteSlugs(session.user.id)]);
+  return <main className="page-shell"><section className="workspace-hero compact"><div><span className="eyebrow">Activity</span><h1>Pick up where you left off.</h1><p>A private, lightweight history of services launched through your workspace.</p></div></section><PersonalizedSection title="Recent launches" subtitle="Your latest destinations, in reverse chronological order." apps={apps} favoriteSlugs={favorites} canSave emptyMessage="Your launch history will appear after you open a catalog service." /></main>;
 }

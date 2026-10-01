@@ -28,7 +28,7 @@ export function SignInForm() {
     setIsSubmitting(false);
 
     if (!response || response.error) {
-      setError("Invalid credentials. Try one of the demo users below.");
+      setError("Invalid credentials. Check the local development account details and try again.");
       return;
     }
 

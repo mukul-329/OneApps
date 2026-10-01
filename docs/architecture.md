@@ -1,239 +1,71 @@
-# QuickApps Architecture
+# OneApps Architecture
 
-## Overview
+## Architecture model
 
-QuickApps is a unified application launcher that organizes official websites into categories and redirects users to the correct destination. The first version should optimize for clean UX, operational simplicity, and strong DevOps practices.
+OneApps follows a **three-tier application architecture**. The frontend and backend are delivered together as a Next.js modular monolith, while PostgreSQL is a separate persistence tier.
 
-## Architecture Choice
+```text
+Browser / React UI
+        |
+        v
+Next.js application server
+        |
+        v
+PostgreSQL database
+```
 
-Use a modular monolith first.
+This approach keeps the first deployment operationally simple while maintaining clear separation between presentation, application logic, and data persistence. The backend can be extracted into independent services later if scale or team ownership requires it.
 
-### Why This Is Best
+## Tier 1: Frontend
 
-- one deployable app
-- simpler local development
-- lower operational overhead
-- easier CI/CD
-- easier learning path for end-to-end DevOps
+**Tools:** Next.js 14, React 18, TypeScript, CSS
 
-## Core Modules
+**Responsibilities:**
 
-### 1. Authentication
+- Responsive OneApps workspace and service directory
+- Search and category filtering
+- Saved-service controls and recent-activity views
+- Sign-in and role-aware navigation
+- Admin catalog forms
 
-Responsibilities:
+The interface is rendered with Next.js App Router pages and client components only where interaction is required.
 
-- user registration
-- login
-- session management
-- role-based access control for admin users
+## Tier 2: Backend
 
-### 2. Catalog
+**Tools:** Next.js App Router server components, Route Handlers, Server Actions, NextAuth, Prisma Client
 
-Responsibilities:
+**Responsibilities:**
 
-- categories
-- app listings
-- app metadata
-- active or inactive status
+- Authentication and JWT session handling
+- Role-based authorization for directory administration
+- Catalog reads and service onboarding
+- HTTPS URL validation for official destinations
+- Redirect handling through `/go/[slug]`
+- Favorite persistence, recent-launch recording, and click-event auditing
 
-App fields:
+The application is a modular monolith: frontend and backend share one Next.js deployable, but server logic remains separate from UI components and database access.
 
-- name
-- slug
-- description
-- logo URL
-- official URL
-- category ID
-- tags
-- active status
+## Tier 3: Database
 
-### 3. Favorites
+**Tools:** PostgreSQL, Prisma ORM, Prisma Migrate
 
-Responsibilities:
+**Responsibilities:**
 
-- save favorite apps per user
-- fetch favorite apps
+- User accounts and roles
+- Service categories and catalog entries
+- Saved services
+- Recent launches
+- Click-event analytics
 
-### 4. Recent Activity
+The Prisma schema includes indexes for user favorites, recent activity, and service/category click-event queries.
 
-Responsibilities:
+## Data flow
 
-- store redirect history
-- show recently opened apps
+1. A user interacts with the React workspace.
+2. Next.js server components and route handlers retrieve or update data through Prisma.
+3. Prisma reads or writes the relevant PostgreSQL records.
+4. When a user launches a service, the backend records optional activity data and redirects to the official destination.
 
-### 5. Analytics
+## Deployment boundary
 
-Responsibilities:
-
-- count clicks
-- track category popularity
-- expose simple admin metrics
-
-### 6. Admin
-
-Responsibilities:
-
-- create and update categories
-- create and update app listings
-- deactivate broken or outdated links
-
-## High-Level Flow
-
-1. User logs in
-2. User lands on dashboard
-3. Dashboard shows categories and featured apps
-4. User searches or filters apps
-5. User clicks an app card
-6. System records recent activity and click analytics
-7. User is redirected to the official URL
-
-## Suggested Database Tables
-
-### users
-
-- id
-- name
-- email
-- password_hash or auth_provider_id
-- role
-- created_at
-
-### categories
-
-- id
-- name
-- slug
-- icon
-- created_at
-
-### apps
-
-- id
-- name
-- slug
-- description
-- logo_url
-- official_url
-- category_id
-- is_active
-- created_at
-- updated_at
-
-### favorites
-
-- id
-- user_id
-- app_id
-- created_at
-
-### recent_visits
-
-- id
-- user_id
-- app_id
-- visited_at
-
-### click_events
-
-- id
-- user_id nullable
-- app_id
-- category_id
-- clicked_at
-
-## Environments
-
-### Local
-
-- app runs with Docker Compose
-- PostgreSQL container
-
-### Staging
-
-- mirrors production configuration
-- used for validation
-
-### Production
-
-- managed database
-- container deployment
-- monitoring and alerting enabled
-
-## CI/CD Design
-
-### Pull Request Pipeline
-
-- install dependencies
-- lint
-- run tests
-- build app
-- run container build validation
-- run security scan
-
-### Main Branch Pipeline
-
-- build image
-- push image
-- deploy to staging or production
-
-## Observability
-
-### Metrics
-
-- page load timing
-- redirect count
-- login success/failure count
-- app popularity by category
-
-### Logs
-
-- application logs
-- auth logs
-- admin action logs
-
-### Alerts
-
-- app unavailable
-- database unavailable
-- error rate spikes
-
-## Security Basics
-
-- validate redirect URLs from trusted admin-created data only
-- protect admin routes with roles
-- hash passwords securely if using local auth
-- enforce HTTPS in deployed environments
-- store secrets outside code
-
-## Recommended V1 Non-Functional Targets
-
-- responsive UI
-- page load under 3 seconds on normal connections
-- no broken redirects for active apps
-- basic auditability for admin changes
-
-## Development Path
-
-### Milestone 1
-
-- scaffold app
-- create landing page
-- create dashboard page
-- add category and app seed data
-
-### Milestone 2
-
-- add auth
-- add favorites
-- add recent visits
-
-### Milestone 3
-
-- add admin management
-- add analytics
-
-### Milestone 4
-
-- dockerize
-- add CI/CD
-- prepare infra
+For production, run the Next.js application and PostgreSQL as separate services. Your CI/CD pipeline should build the application image, apply Prisma migrations in a controlled release step, deploy the application, and provide the database connection through `DATABASE_URL`.

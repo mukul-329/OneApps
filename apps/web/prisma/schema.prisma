@@ -63,6 +63,7 @@ model Favorite {
   createdAt DateTime @default(now())
 
   @@unique([userId, appId])
+  @@index([userId, createdAt])
 }
 
 model RecentVisit {
@@ -72,6 +73,8 @@ model RecentVisit {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   app       App      @relation(fields: [appId], references: [id], onDelete: Cascade)
   visitedAt DateTime @default(now())
+
+  @@index([userId, visitedAt])
 }
 
 model ClickEvent {
@@ -83,4 +86,7 @@ model ClickEvent {
   app        App      @relation(fields: [appId], references: [id], onDelete: Cascade)
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   clickedAt  DateTime @default(now())
+
+  @@index([appId, clickedAt])
+  @@index([categoryId, clickedAt])
 }

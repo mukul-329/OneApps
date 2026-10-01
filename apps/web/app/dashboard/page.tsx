@@ -3,69 +3,26 @@ import { CatalogBrowser } from "../../components/catalog-browser";
 import { CategoryCard } from "../../components/category-card";
 import { PersonalizedSection } from "../../components/personalized-section";
 import { getAppSession } from "../../lib/auth-options";
-import { getAppsBySlugs } from "../../lib/catalog";
 import { getCatalogApps, getCatalogCategories } from "../../lib/catalog-data";
-import { favoriteAppSlugs, recentVisitSlugs } from "../../lib/user-data";
+import { getFavoriteApps, getFavoriteSlugs, getRecentApps, getWorkspaceStats } from "../../lib/user-data";
 
 export default async function DashboardPage() {
   const session = await getAppSession();
+  if (!session) redirect("/signin?callbackUrl=/dashboard");
 
-  if (!session) {
-    redirect("/signin?callbackUrl=/dashboard");
-  }
+  const [categories, apps, favorites, favoriteSlugs, recents, stats] = await Promise.all([
+    getCatalogCategories(), getCatalogApps(), getFavoriteApps(session.user.id),
+    getFavoriteSlugs(session.user.id), getRecentApps(session.user.id), getWorkspaceStats(session.user.id)
+  ]);
 
-  const categories = await getCatalogCategories();
-  const featuredApps = await getCatalogApps();
-  const favoriteApps = await getAppsBySlugs(favoriteAppSlugs);
-  const recentApps = await getAppsBySlugs(recentVisitSlugs);
-
-  return (
-    <main className="page-shell">
-      <section className="hero compact-hero">
-        <div className="hero-copy">
-          <span className="eyebrow">Dashboard Preview</span>
-          <h1>Find your apps faster.</h1>
-          <p>
-            This dashboard page is the starting point for category browsing,
-            favorites, recent visits, and search-based discovery.
-          </p>
-        </div>
-        <div className="hero-panel">
-          <p className="panel-title">Next build targets</p>
-          <ul>
-            <li>Search and category filters</li>
-            <li>User favorites</li>
-            <li>Recent visit history</li>
-            <li>Auth-aware experience</li>
-          </ul>
-        </div>
-      </section>
-
-      <section className="section-block">
-        <div className="section-heading">
-          <span>All categories</span>
-          <h2>Start with a category, then jump to the official app.</h2>
-        </div>
-        <div className="grid categories-grid">
-          {categories.map((category) => (
-            <CategoryCard category={category} key={category.name} />
-          ))}
-        </div>
-      </section>
-
-      <CatalogBrowser apps={featuredApps} categories={categories} />
-
-      <PersonalizedSection
-        title="Favorites preview"
-        subtitle="Pinned apps that should stay one click away."
-        apps={favoriteApps}
-      />
-
-      <PersonalizedSection
-        title="Recent preview"
-        subtitle="Recently opened apps, ready for quick return."
-        apps={recentApps}
-      />
-    </main>
-  );
+  return <main className="page-shell">
+    <section className="workspace-hero">
+      <div><span className="eyebrow">Personal workspace</span><h1>Everything you use, ready when you are.</h1><p>Search verified destinations, save the ones that matter, and keep momentum without tab-hopping.</p></div>
+      <div className="stats-grid"><div><strong>{stats.catalog}</strong><span>active services</span></div><div><strong>{stats.favorites}</strong><span>saved shortcuts</span></div><div><strong>{stats.launches}</strong><span>recent launches</span></div></div>
+    </section>
+    <section className="section-block"><div className="section-heading"><span>Collections</span><h2>Find a service by the job you need to do.</h2></div><div className="grid categories-grid">{categories.map((category) => <CategoryCard category={category} key={category.slug} />)}</div></section>
+    <CatalogBrowser apps={apps} categories={categories} favoriteSlugs={favoriteSlugs} canSave />
+    <PersonalizedSection title="Saved for later" subtitle="Your pinned services, always one step away." apps={favorites} favoriteSlugs={favoriteSlugs} canSave emptyMessage="Save a service from the catalog and it will appear here." />
+    <PersonalizedSection title="Continue where you left off" subtitle="The services you launched most recently." apps={recents} favoriteSlugs={favoriteSlugs} canSave emptyMessage="Launch a service from the catalog to build your activity history." />
+  </main>;
 }
